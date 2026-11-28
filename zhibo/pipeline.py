@@ -20,7 +20,7 @@ from .edit import backtrack
 from .core import media
 from .detect.attribution import attribute
 from .evaluate.evaluate import evaluate
-from .edit.judge import OUTPUT_SPEC, PROMPT_REV_V2, judge_candidate, make_judge
+from .edit.judge import OUTPUT_SPEC, PROMPT_REV_V2, USAGE as GLM_USAGE, judge_candidate, make_judge
 from .core.ledger import Ledger
 from .core.models import Attribution, Candidate, HeatEvent, write_jsonl
 from .edit.render import render_clip
@@ -61,6 +61,15 @@ def _cut_from_segments(cut: Dict[str, int], quote: str, sents: List[Dict[str, An
     if inside and _quote_found(quote, " ".join(x["text"] for x in inside)) >= min_found:
         return {"from": inside[0]["n"], "to": inside[-1]["n"]}
     return cut
+
+
+def _peak_rss_mb() -> float:
+    """本进程到现在的峰值内存（MB）。macOS 的 ru_maxrss 单位是字节，Linux 是 KB。"""
+    import resource
+    import sys
+
+    r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(r / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
 
 
 def run_pipeline(cfg: Dict[str, Any], dataset_dir: Path, out_dir: Path) -> Dict[str, Any]:
@@ -440,6 +449,8 @@ def run_pipeline(cfg: Dict[str, Any], dataset_dir: Path, out_dir: Path) -> Dict[
         "counters": dict(counters),
         "recorded_seconds": sched.recorded_seconds(),
         "wall_seconds": round(time.time() - wall0, 2),
+        "peak_rss_mb": _peak_rss_mb(),
+        "model_usage": {k: round(v, 2) for k, v in GLM_USAGE.items()},
     }
     (out_dir / "run_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     metrics = evaluate(out_dir, Path(dataset_dir), cfg)

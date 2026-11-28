@@ -129,6 +129,31 @@ GLM 只看文字，给每条片子出一份剪辑方案（只报句号和选项�
 
 成片统一响度到 -14 LUFS。产物在 `runs/<运行名>/vertical/`：`<候选号>.mp4`、`_cover.jpg`、`_post.txt`，方案、质检结果和模型想加但没采用的手法（`plan.dropped`）在 `summary.json`。用 `--set package.planner=mock` 可以不调模型。
 
+### 成片测评（质量、性能、效率）
+
+```bash
+.venv/bin/python -m zhibo clipeval --run runs/<运行名> --data data/<集> [--judge auto|qwen_omni|glm_video|none]
+```
+
+不需要人工标注，对一次运行出的竖屏成片测三类东西（EVO-036）：
+
+- **质量**
+  - 自动质检：时长；音画同步残差（成片原声重新识别，和逐句稿对比）；开头、结尾是否切在半句里；黑屏、静音、画面冻结；响度；笑声在片子里的位置；字幕重识别改了多少。
+  - 模型评审：按固定评分表给 8 项打 1～10 分（好笑、笑点完整、开头、结尾、画面、标题、字幕、音画同步），判断能不能发，列出问题和出现在第几秒。
+- **性能**：候选数、接受率、拒绝原因；自动质检通过率；模型评审的可发布率；问题类型统计；判定给的好笑分和评审给的好笑分的相关性。
+- **效率**：整次运行耗时、处理速度（几倍实时）、各阶段耗时、峰值内存、GLM 调用次数和 token、测评本身的耗时和 token。
+
+模型评审有两种：
+
+| `--judge` | 模型 | 能不能听到声音 | 密钥 |
+|---|---|---|---|
+| `qwen_omni` | 阿里百炼 `qwen3.8-omni-flash`（请求写法同 agentic-video） | 能，视频连同声音一起理解，是真正的全模态评审（纯黑画面加原声的测试视频，它能逐句写出说的话） | `.env` 里的 `DASHSCOPE_API_KEY` |
+| `glm_video` | 智谱 GLM-5.3-Flash 看视频 | 不能（2026-11-28 实测），声音靠文字稿和笑声时间线转述，字幕和音画同步两项不打分 | 现有的 `ZHIPU_API_KEY` |
+
+默认 `auto`：有 `DASHSCOPE_API_KEY` 就用 `qwen_omni`，否则退回 `glm_video`。
+
+模型分只适合同一批片子之间排序，不代表会不会火（同类项目的共同经验），看可发布率和问题类型更有用。用 GLM 评审时，判定和评审是同一家模型，评分会偏宽；Qwen-Omni 和判定不是同一家。评审请求走账本，重跑时直接回放。报告在 `runs/<运行名>/clipeval/report.md`，明细在 `clipeval.json`。
+
 ### 实时采集接声音（重构第 4 阶段）
 
 用项目 `.venv` 的 Python 运行采集，就会自动启用弹幕 + 声音融合检测：
@@ -159,7 +184,7 @@ zhibo/
   detect/          episode 只看弹幕的检测 · fuse 弹幕 + 声音融合检测 · attribution 归因
   act/             replay 即时重放保留策略 · scheduler 录制路数调度
   edit/            backtrack 回溯找边界 · judge 判定器 · render 出片 · package 竖屏成片（timeline、textlayer、sound、camfind）
-  evaluate/        evaluate 指标 · report 报告 · demo_data 合成数据
+  evaluate/        evaluate 指标 · report 报告 · clipeval 成片测评 · demo_data 合成数据
 ```
 
 ## 数据流（离线回放）
@@ -212,6 +237,7 @@ evaluate + report：指标、逐条对照、基线对照           evaluate/    
 python3 -m zhibo run --config configs/demo.json --set scheduler.record_budget=1   # 改参数重跑
 python3 -m zhibo run --config configs/demo.json --set ledger.replay_only=true     # 只回放账本，不发新请求
 python3 -m zhibo eval --run runs/system                                          # 只重算指标
+.venv/bin/python -m zhibo clipeval --run runs/<名> --data data/<集>                 # 成片测评：质检、模型评审、性能、效率
 python3 -m zhibo make-data --force                                               # 重新生成合成数据
 .venv/bin/python -m zhibo check                                                  # 部署自检：依赖、模型、字体、内存、磁盘
 python3 -m zhibo cleanup --days 3                                                # 列出可清理的画面录像，加 --yes 才真删
@@ -223,4 +249,4 @@ python3 -m zhibo cleanup --days 3                                               
 
 ## 运行产物（`runs/<run_name>/`）
 
-`signals.jsonl` 每秒信号 · `heat_events.jsonl` 热度异常 · `attributions.jsonl` 归因和证据 · `decisions.jsonl` 调度决策 · `candidates.jsonl` 候选片段和状态 · `evidence/` 给判定器的抽帧 · `clips/` 切片 · `stages.jsonl` 各阶段耗时 · `metrics.json` 指标 · `report.md` 报告。模型请求账本在 `state/ledger.jsonl`，跨运行共享。
+`signals.jsonl` 每秒信号 · `heat_events.jsonl` 热度异常 · `attributions.jsonl` 归因和证据 · `decisions.jsonl` 调度决策 · `candidates.jsonl` 候选片段和状态 · `evidence/` 给判定器的抽帧 · `clips/` 切片 · `stages.jsonl` 各阶段耗时 · `run_meta.json` 指纹、总耗时、峰值内存、GLM 用量 · `metrics.json` 指标 · `report.md` 报告 · `clipeval/` 成片测评。模型请求账本在 `state/ledger.jsonl`，跨运行共享。

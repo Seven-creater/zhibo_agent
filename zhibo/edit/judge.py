@@ -13,6 +13,7 @@ import json
 import os
 import re
 import time
+from collections import Counter
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -265,8 +266,15 @@ class GLMJudge:
         waits = list(self.retry_waits)
         while True:
             try:
+                t0 = time.time()
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                    return json.loads(r.read())
+                    data = json.loads(r.read())
+                u = data.get("usage") or {}  # 效率测评用（EVO-036）：真正发出去的调用才计数，账本回放不算
+                USAGE["calls"] += 1
+                USAGE["input_tokens"] += int(u.get("input_tokens") or 0)
+                USAGE["output_tokens"] += int(u.get("output_tokens") or 0)
+                USAGE["seconds"] += round(time.time() - t0, 2)
+                return data
             except urllib.error.HTTPError as e:
                 body = e.read()[:300].decode("utf-8", "replace")
                 if (e.code == 429 or e.code >= 500) and waits:
@@ -275,6 +283,9 @@ class GLMJudge:
                     time.sleep(wait)
                     continue
                 raise RuntimeError(f"GLM HTTP {e.code}: {body}")
+
+
+USAGE: Counter = Counter()  # 本进程里所有 GLM 调用（判定、剪辑方案、找小窗）的次数、token 和耗时
 
 
 JUDGES = {"mock": MockJudge, "accept_all": AcceptAllJudge, "glm": GLMJudge}

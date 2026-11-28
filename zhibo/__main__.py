@@ -113,6 +113,13 @@ def cmd_package(args) -> None:
                 only=set(args.only) if args.only else None)
 
 
+def cmd_clipeval(args) -> None:
+    from .evaluate.clipeval import clipeval
+
+    clipeval(Path(args.run), Path(args.data), load_config(Path(args.config), args.set or []), provider=args.judge,
+             only=set(args.only) if args.only else None)
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="zhibo", description="抖音直播高光切片 Agent（离线回放 demo）")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -166,6 +173,15 @@ def main(argv=None) -> None:
     p.add_argument("--config", default="configs/fused_glm.json")
     p.add_argument("--data-root", default="data")
     p.set_defaults(fn=cmd_check)
+    p = sub.add_parser("clipeval", help="成片测评：自动质检、多模态模型评审、性能和效率（要项目 .venv）")
+    p.add_argument("--run", required=True)
+    p.add_argument("--data", required=True)
+    p.add_argument("--config", default="configs/fused_glm.json")
+    p.add_argument("--judge", choices=["auto", "glm_video", "qwen_omni", "none"],
+                   help="评审模型，默认看配置 clipeval.judge（auto：有百炼密钥用 qwen_omni，否则 glm_video）")
+    p.add_argument("--set", action="append")
+    p.add_argument("--only", action="append", help="只测这些候选号，可写多次")
+    p.set_defaults(fn=cmd_clipeval)
     p = sub.add_parser("eval")
     p.add_argument("--run", required=True)
     p.add_argument("--data", default="data/demo")

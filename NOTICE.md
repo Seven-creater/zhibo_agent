@@ -39,4 +39,4 @@
 
 ## 借鉴了思路、还没复用代码的项目
 
-clips-studio 的候选排序（rerank）；frigate 的 `cutoff_time`（EVO-012 的结束规则）。真正复用到代码时再补进上面的表。
+clips-studio 的候选排序（rerank）；frigate 的 `cutoff_time`（EVO-012 的结束规则）；hotclip 的出片自我质检清单（黑屏、长静音、冻结、响度、时长、切点半词）和 2026-08 切片质量调研里"爆款分只能排序、看可发布率"的结论（`zhibo/evaluate/clipeval.py`，EVO-036）。真正复用到代码时再补进上面的表。

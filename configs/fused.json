@@ -12,6 +12,15 @@
     "min_ratio": 0.6,
     "min_matches": 2
   },
+  "clipeval": {
+    "judge": "auto",
+    "target_max_seconds": 20,
+    "sync_max_seconds": 0.5,
+    "lufs_min": -20,
+    "lufs_max": -9,
+    "proxy_width": 540,
+    "proxy_fps": 10
+  },
   "asr": {
     "enabled": true,
     "engine": "local",
